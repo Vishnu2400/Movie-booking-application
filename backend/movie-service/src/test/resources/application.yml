@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:movies;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+app:
+  posters:
+    dir: ${java.io.tmpdir}/movie-service-test-posters
+  seed:
+    enabled: false

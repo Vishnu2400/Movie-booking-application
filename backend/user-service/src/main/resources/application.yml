@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    name: user-service
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/users_db}
+    username: ${DB_USERNAME:users_svc}
+    password: ${DB_PASSWORD:users_pass}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-me-to-a-long-random-secret-at-least-32-chars}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+  seed:
+    manager:
+      username: ${MANAGER_USERNAME:manager}
+      password: ${MANAGER_PASSWORD:manager123}
+      email: ${MANAGER_EMAIL:manager@moviebooking.local}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,28 @@
+server:
+  port: ${PORT:8083}
+
+spring:
+  application:
+    name: booking-service
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/bookings_db}
+    username: ${DB_USERNAME:bookings_svc}
+    password: ${DB_PASSWORD:bookings_pass}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+app:
+  movie-service:
+    url: ${MOVIE_SERVICE_URL:http://localhost:8082}
+  prices:
+    premium: ${PRICE_PREMIUM:25.00}
+    normal: ${PRICE_NORMAL:15.00}
+    max-tickets-per-type: ${MAX_TICKETS_PER_TYPE:10}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
