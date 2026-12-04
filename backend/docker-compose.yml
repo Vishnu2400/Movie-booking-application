@@ -1,0 +1,108 @@
+# Starts everything: one MySQL server (three separate databases) + four services.
+# Only the API gateway is published (port 8080). The other services can't be reached from outside.
+#
+#   cp .env.example .env      (optional, to change passwords/secrets)
+#   docker compose up --build
+
+x-service-build: &service-build
+  context: .
+  dockerfile: Dockerfile
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pass}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-users_pass}
+      MOVIES_DB_PASSWORD: ${MOVIES_DB_PASSWORD:-movies_pass}
+      BOOKINGS_DB_PASSWORD: ${BOOKINGS_DB_PASSWORD:-bookings_pass}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  user-service:
+    build:
+      <<: *service-build
+      args:
+        SERVICE: user-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/users_db
+      DB_USERNAME: users_svc
+      DB_PASSWORD: ${USERS_DB_PASSWORD:-users_pass}
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret-at-least-32-chars}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      MANAGER_USERNAME: ${MANAGER_USERNAME:-manager}
+      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-manager123}
+      MANAGER_EMAIL: ${MANAGER_EMAIL:-manager@moviebooking.local}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: on-failure
+
+  movie-service:
+    build:
+      <<: *service-build
+      args:
+        SERVICE: movie-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/movies_db
+      DB_USERNAME: movies_svc
+      DB_PASSWORD: ${MOVIES_DB_PASSWORD:-movies_pass}
+      POSTERS_DIR: /app/data/posters
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
+      SEED_POSTERS_DIR: /seed-posters
+    volumes:
+      - posters:/app/data/posters
+      - ../images:/seed-posters:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: on-failure
+
+  booking-service:
+    build:
+      <<: *service-build
+      args:
+        SERVICE: booking-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/bookings_db
+      DB_USERNAME: bookings_svc
+      DB_PASSWORD: ${BOOKINGS_DB_PASSWORD:-bookings_pass}
+      MOVIE_SERVICE_URL: http://movie-service:8082
+      PRICE_PREMIUM: ${PRICE_PREMIUM:-25.00}
+      PRICE_NORMAL: ${PRICE_NORMAL:-15.00}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      movie-service:
+        condition: service_started
+    restart: on-failure
+
+  api-gateway:
+    build:
+      <<: *service-build
+      args:
+        SERVICE: api-gateway
+    environment:
+      USER_SERVICE_URL: http://user-service:8081
+      MOVIE_SERVICE_URL: http://movie-service:8082
+      BOOKING_SERVICE_URL: http://booking-service:8083
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret-at-least-32-chars}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    ports:
+      - "8080:8080"
+    depends_on:
+      - user-service
+      - movie-service
+      - booking-service
+    restart: on-failure
+
+volumes:
+  mysql-data:
+  posters:
